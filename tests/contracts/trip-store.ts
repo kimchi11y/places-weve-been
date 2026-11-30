@@ -239,6 +239,53 @@ export function tripStoreContract({ name, create, available }: TripStoreContract
       expect((await store.deleteTrip(trip.id)).sort()).toEqual(['earlier', 'falls', 'later', 'undated']);
       expect(await store.getTrip(trip.id)).toBeUndefined();
     });
+
+    it('lists more trips than one batch with each trip keeping only its own photos', async () => {
+      const made = [];
+      for (let i = 0; i < 65; i++) {
+        const trip = await store.createTrip({ ...jeju, title: `Trip ${i}`, startDate: `2025-01-${String(i % 28 + 1).padStart(2, '0')}` });
+        const { trip: saved } = await store.saveTrip(trip.id, edit(trip, [stop('A'), stop('B')]));
+        await store.addPhoto(trip.id, saved.stops[0].id, photo(`t${i}-a`, 'a.jpg'));
+        await store.addPhoto(trip.id, saved.stops[1].id, photo(`t${i}-b`, 'b.jpg'));
+        await store.saveTrip(trip.id, edit(saved, saved.stops.map((s) => ({ ...stop(s.name), id: s.id })), { draft: false }));
+        made.push({ id: trip.id, photos: 2 });
+      }
+      const listed = await store.getTrips();
+      expect(listed.length).toBe(65);
+      for (const { id, photos } of made) {
+        const found = listed.find((t) => t.id === id)!;
+        expect(found.stops.flatMap((s) => s.photos).length, id).toBe(photos);
+        expect(found.stops.flatMap((s) => s.photos).every((p) => p.tripId === id)).toBe(true);
+      }
+    });
+
+    describe('a trip with hundreds of photos', () => {
+      const count = 600;
+      async function bigTrip() {
+        const trip = await store.createTrip(jeju);
+        const { trip: saved } = await store.saveTrip(trip.id, edit(trip, [stop('Jeju City'), stop('Seogwipo')]));
+        const ids = Array.from({ length: count }, (_, i) => `big${String(i).padStart(3, '0')}`);
+        for (let i = 0; i < ids.length; i += 50) {
+          await Promise.all(ids.slice(i, i + 50).map((id, j) => store.addPhoto(trip.id, saved.stops[(i + j) % 2].id, photo(id, `${id}.jpg`))));
+        }
+        return { trip: saved, ids };
+      }
+
+      it('deletes it with every photo id returned and nothing left behind', async () => {
+        const { trip, ids } = await bigTrip();
+        expect((await store.deleteTrip(trip.id)).sort()).toEqual(ids);
+        expect(await store.getTrip(trip.id)).toBeUndefined();
+        expect((await store.exportAll()).photos).toEqual([]);
+      });
+
+      it('saves it after the stop holding most photos is removed', async () => {
+        const { trip, ids } = await bigTrip();
+        const { trip: after, removedPhotoIds } = await store.saveTrip(trip.id, edit(trip, [{ ...stop('Jeju City'), id: trip.stops[0].id }]));
+        expect(removedPhotoIds.length).toBe(count / 2);
+        expect(after.stops.flatMap((s) => s.photos).length).toBe(count / 2);
+        expect(ids.length).toBe(count);
+      });
+    });
   });
 
   describe('saving is all or nothing', () => {
