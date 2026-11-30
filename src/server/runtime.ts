@@ -13,5 +13,8 @@ export function auth(): Auth | null {
   return chosen;
 }
 
+/** The Allowlist the People screen edits, on backends that have one (Firebase); null elsewhere, and in `npm run dev`. */
+export const people = () => auth()?.people ?? null;
+
 /** Who may use the editor: the Allowlist entry's editor flag on Firebase, otherwise the EDITORS setting (comma-separated emails). Anyone in `npm run dev`. */
 export const canEdit = import.meta.env.DEV ? () => true : viewerMayEdit(editorList(settings.EDITORS ?? ''));

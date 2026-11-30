@@ -173,6 +173,7 @@ describe.skipIf(!ready)('signing in with Google, on the Auth and Firestore emula
 
   it('takes the editor away within a minute of the editor flag being cleared', async () => {
     await people().add('ana@example.com', true);
+    await people().add('bo@example.com', true); // somebody else stays an editor
     const cookie = cookieOf((await post(logIn, '/api/login', { idToken: await googleIdToken('ana@example.com') })).cookie);
     expect(await visit('/admin', cookie)).toMatchObject({ let: true });
     await people().add('ana@example.com', false);
@@ -207,8 +208,11 @@ describe.skipIf(!emulatorsUp())('the Allowlist in Firestore', () => {
     expect(await list.hasEditor()).toBe(false);
     await list.add('bo@example.com', true);
     expect(await list.hasEditor()).toBe(true);
+    await list.add('cy@example.com', false);
+    await expect(list.remove('bo@example.com')).rejects.toThrow(/only editor/);
+    await list.add('di@example.com', true);
     await list.remove('bo@example.com');
-    expect(await list.list()).toEqual([]);
+    expect(await list.list()).toEqual([{ email: 'cy@example.com', editor: false }, { email: 'di@example.com', editor: true }]);
   });
 
   it('rejects things that can’t be email addresses', async () => {
