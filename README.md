@@ -94,6 +94,8 @@ If something is missing or mistyped (a wrong country code, an end date before th
 
 ## Deploying
 
+`npm run setup` is a short wizard that asks which backend you want (Cloudflare, Firebase or self-hosted), records the choice in `backend.json` and writes the settings that backend needs. It never overwrites a file without asking, and keeps secrets out of anything committed. For Firebase it also prints the console steps to do by hand and, if the Firebase CLI is installed, offers to deploy the Firestore and Storage rules.
+
 The site runs on Cloudflare's free plan. (Have your own server? See [self-hosting with Docker and Tailscale](docs/self-hosting.md).) You'll need a Cloudflare account and your own fork of this repository on GitHub.
 
 ### 1. Create the database and photo storage

@@ -13,7 +13,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate --name",
     "db:migrate": "wrangler d1 migrations apply DB --local",
-    "seed": "npm run db:migrate && tsx scripts/seed.ts",
+    "setup": "tsx scripts/setup/run.ts",
+    "seed":"npm run db:migrate && tsx scripts/seed.ts",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
     "backup": "tsx scripts/backup.ts",
     "restore": "tsx scripts/restore.ts"
