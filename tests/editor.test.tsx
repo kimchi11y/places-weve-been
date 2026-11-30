@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Editor from '../src/admin/Editor';
@@ -296,5 +296,17 @@ describe('labels', () => {
   it('names the story box', async () => {
     await setup('Jeju');
     expect(screen.getByRole('textbox', { name: 'The full story' })).toBeTruthy();
+  });
+});
+
+describe('the Sign out button in the editor', () => {
+  it('is in the sidebar only where the site has its own sign-in', async () => {
+    render(<Editor />);
+    await screen.findByRole('button', { name: /Jeju/ });
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    cleanup();
+    render(<Editor canSignOut />);
+    await screen.findByRole('button', { name: /Jeju/ });
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 });

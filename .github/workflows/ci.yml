@@ -24,6 +24,22 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # The Firebase stores, tested against the Firebase emulators (they need Java).
+  emulators:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run test:emulators
+
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -31,3 +47,7 @@ jobs:
       - run: cp .env.example .env && docker compose config -q
       - run: docker build -t places-weve-been .
       - run: scripts/check-docker-image.sh places-weve-been
+      # The same Dockerfile for Firebase (Cloud Run). The record is public web config, no secrets.
+      - run: |
+          docker build -t places-weve-been-firebase --build-arg BACKEND_RECORD='{"backend":"firebase","firebase":{"projectId":"demo-check","storageBucket":"demo-check.firebasestorage.app","apiKey":"public-web-key","authDomain":"demo-check.firebaseapp.com","appId":"1:1:web:1"}}' .
+      - run: scripts/check-docker-image.sh places-weve-been-firebase firebase

@@ -3,29 +3,10 @@ import { allCountries } from '../lib/countries';
 import { slugify } from '../lib/slug';
 import type { NewTripInput, PhotoRow, StopRow, TripInput, TripRecord, TripSummary } from '../schema/trip';
 import { photoUrl } from '../server/photos/photo-store';
+import { api, ApiError } from './api';
+import People from './People';
+import SignOutButton from '../components/SignOutButton';
 import { preparePhoto } from './prepare-photo';
-
-const API = '/admin/api';
-
-class ApiError extends Error {
-  constructor(message: string, public errors: string[] = []) {
-    super(message);
-  }
-}
-
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set('x-places-weve-been', '1');
-  if (typeof init.body === 'string') headers.set('content-type', 'application/json');
-  const res = await fetch(API + path, { ...init, headers });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new ApiError(data.error ?? `Something went wrong (${res.status})`, data.errors ?? []);
-  }
-  return res.json().catch(() => {
-    throw new ApiError('The server sent an unexpected answer. You may need to sign in again in another tab.');
-  });
-}
 
 /** A stop as the form edits it. `id` is missing until a new stop is first saved. */
 type EditStop = Pick<StopRow, 'name' | 'code' | 'lat' | 'lng' | 'date' | 'story'> & {
@@ -77,7 +58,9 @@ const blankStop = (date: string): EditStop => ({
 
 interface Country { code: string; name: string }
 
-export default function Editor() {
+/** `people`: this site keeps an Allowlist, so the editor has a People screen */
+/** `canSignOut`: the site has its own sign-in, so the sidebar offers Sign out */
+export default function Editor({ people = false, canSignOut = false }: { people?: boolean; canSignOut?: boolean }) {
   const [trips, setTrips] = useState<TripSummary[]>([]);
   const [countries] = useState<Country[]>(allCountries);
   const [trip, setTrip] = useState<EditTrip | null>(null);
@@ -86,6 +69,7 @@ export default function Editor() {
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
+  const [onPeople, setOnPeople] = useState(false);
   /** An answer on its way replaces the form, so nothing can be typed into it meanwhile. */
   const [waiting, setWaiting] = useState<'' | 'loading' | 'saving'>('');
   const saving = useRef(false);
@@ -119,6 +103,7 @@ export default function Editor() {
   async function open(id: string) {
     if (dirty && !confirm('You have unsaved changes. Leave this trip without saving?')) return;
     setMessage('');
+    setOnPeople(false);
     setWaiting('loading');
     const asked = ++lastAsked.current;
     try {
@@ -258,7 +243,7 @@ export default function Editor() {
           <h1>Trip editor</h1>
           <a href="/" target="_blank" rel="noreferrer">View site ↗</a>
         </div>
-        <button className="btn primary wide" onClick={() => setCreating(true)}>+ New trip</button>
+        <button className="btn primary wide" onClick={() => { setCreating(true); setOnPeople(false); }}>+ New trip</button>
         <nav>
           {trips.map((t) => (
             <button key={t.id} className={`trip-link${trip?.id === t.id ? ' active' : ''}`} onClick={() => open(t.id)}>
@@ -267,19 +252,24 @@ export default function Editor() {
             </button>
           ))}
         </nav>
+        {people && (
+          <button className={`trip-link${onPeople ? ' active' : ''}`} onClick={() => setOnPeople(true)}>People</button>
+        )}
+        {canSignOut && <SignOutButton className="trip-link sign-out" />}
         <p className="hint">
           Saved changes show on the site straight away. Photos are added and deleted as soon as you do it.
         </p>
       </aside>
 
       <main inert={!!waiting}>
-        {creating && <NewTrip countries={countries} onCreate={create} onCancel={() => setCreating(false)} />}
-        {!trip && !creating && (
+        {onPeople && <People onClose={() => setOnPeople(false)} />}
+        {!onPeople && creating && <NewTrip countries={countries} onCreate={create} onCancel={() => setCreating(false)} />}
+        {!onPeople && !trip && !creating && (
           <div className="empty">
             <h2>Pick a trip on the left, or start a new one.</h2>
           </div>
         )}
-        {trip && !creating && (
+        {!onPeople && trip && !creating && (
           <TripForm
             trip={trip}
             countries={countries}
@@ -291,7 +281,7 @@ export default function Editor() {
         )}
       </main>
 
-      {(trip || errors.length > 0 || message) && (
+      {!onPeople && (trip || errors.length > 0 || message) && (
         <footer className="savebar">
           <div className="status">
             {busy ? <span>{busy}</span>
