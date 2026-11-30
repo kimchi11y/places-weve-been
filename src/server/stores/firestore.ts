@@ -8,16 +8,33 @@
  * The documents hold exactly the columns of the SQL tables (tables.ts), so backups can move
  * trips between backends.
  */
-import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import type { DocumentReference, Firestore, Transaction, WriteBatch } from 'firebase-admin/firestore';
 import { slugify } from '../../lib/slug';
 import { newTripInput, parseOrThrow, ValidationError, type PhotoRow, type StopRow, type TripRecord, type TripRow } from '../../schema/trip';
 import { byTaken, planSave } from './save-plan';
-import { NotFoundError, type TripStore } from './trip-store';
+import { NotFoundError, type TripRows, type TripStore } from './trip-store';
 
 const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 
 /** A trip as stored: its own fields, and its stops without their photos. */
 type TripDoc = TripRow & { stops: StopRow[] };
+
+// The columns of each table in the order Drizzle lists them, so exported rows read like a SQL backend's.
+const TRIP_COLUMNS = ['id', 'title', 'startDate', 'endDate', 'countries', 'summary', 'story', 'vlog', 'draft', 'coverPhotoId', 'createdAt', 'updatedAt'] as const;
+const STOP_COLUMNS = ['id', 'tripId', 'position', 'name', 'code', 'lat', 'lng', 'date', 'story', 'notes', 'createdAt', 'updatedAt'] as const;
+const PHOTO_COLUMNS = ['id', 'tripId', 'stopId', 'fileName', 'takenAt', 'width', 'height', 'postcard', 'createdAt'] as const;
+const columns = <T>(row: T, names: readonly string[]) => Object.fromEntries(names.map((n) => [n, (row as Record<string, unknown>)[n] ?? null])) as T;
+
+/** Complains about rows that don't fit together, as a SQL database would with its foreign keys. */
+function checkRows({ trips, stops, photos }: TripRows) {
+  const tripIds = new Set(trips.map((t) => t.id));
+  if (tripIds.size !== trips.length) throw new Error('The backup lists a trip twice.');
+  const stopTrip = new Map(stops.map((s) => [s.id, s.tripId]));
+  if (stopTrip.size !== stops.length) throw new Error('The backup lists a stop twice.');
+  if (new Set(photos.map((p) => p.id)).size !== photos.length) throw new Error('The backup lists a photo twice.');
+  for (const s of stops) if (!tripIds.has(s.tripId)) throw new Error(`Stop ${s.id} belongs to a trip that isn't in the backup.`);
+  for (const p of photos) if (stopTrip.get(p.stopId) !== p.tripId) throw new Error(`Photo ${p.id} belongs to a stop that isn't in the backup.`);
+}
 
 export function createFirestoreTripStore(db: Firestore): TripStore {
   const tripRef = (id: string) => db.collection('trips').doc(id);
@@ -61,6 +78,15 @@ export function createFirestoreTripStore(db: Firestore): TripStore {
     // Needs the (draft, startDate) index in firestore.indexes.json
     return (drafts ? trips : trips.where('draft', '==', false)).orderBy('startDate', 'desc');
   };
+
+  /** Batches of at most 500 writes, one after the other. */
+  async function commitInChunks(writes: ((batch: WriteBatch) => void)[]) {
+    for (let i = 0; i < writes.length; i += 500) {
+      const batch = db.batch();
+      for (const write of writes.slice(i, i + 500)) write(batch);
+      await batch.commit();
+    }
+  }
 
   return {
     getTrip,
@@ -151,7 +177,39 @@ export function createFirestoreTripStore(db: Firestore): TripStore {
       return trip.exists && !(trip.data() as TripDoc).draft;
     },
 
-    async removePhoto(id) {
+    async exportAll() {
+      const [tripDocs, photoDocs] = await Promise.all([db.collection('trips').get(), db.collection('photos').get()]);
+      const docs = tripDocs.docs.map((d) => d.data() as TripDoc).sort((a, b) => (a.id < b.id ? -1 : 1));
+      return {
+        trips: docs.map((t) => columns(t as TripRow, TRIP_COLUMNS)),
+        stops: docs.flatMap((t) => [...t.stops].sort((a, b) => a.position - b.position).map((s) => ({ ...columns(s, STOP_COLUMNS), notes: s.notes ?? [] }))),
+        photos: photoDocs.docs.map((d) => columns(d.data() as PhotoRow, PHOTO_COLUMNS)).sort((a, b) => (a.id < b.id ? -1 : 1)),
+      };
+    },
+
+    /**
+     * Not one transaction (a big restore wouldn't fit in one): everything new is written first,
+     * then what's no longer wanted is deleted. An interrupted restore leaves a mix, but running
+     * it again finishes the job.
+     */
+    async replaceAll(rows) {
+      checkRows(rows);
+      const writes: ((batch: WriteBatch) => void)[] = [];
+      for (const t of rows.trips) {
+        const stops = rows.stops.filter((s) => s.tripId === t.id).sort((a, b) => a.position - b.position).map((s) => columns(s, STOP_COLUMNS));
+        writes.push((batch) => batch.set(tripRef(t.id), { ...columns(t, TRIP_COLUMNS), stops }));
+      }
+      for (const p of rows.photos) writes.push((batch) => batch.set(photoRef(p.id), columns(p, PHOTO_COLUMNS)));
+      await commitInChunks(writes);
+
+      const stale: DocumentReference[] = [];
+      for (const [collection, keep] of [['trips', new Set(rows.trips.map((t) => t.id))], ['photos', new Set(rows.photos.map((p) => p.id))]] as const) {
+        stale.push(...(await db.collection(collection).listDocuments()).filter((ref) => !keep.has(ref.id)));
+      }
+      await commitInChunks(stale.map((ref) => (batch: WriteBatch) => batch.delete(ref)));
+    },
+
+        async removePhoto(id) {
       await db.runTransaction(async (tx) => {
         const photo = await tx.get(photoRef(id));
         if (!photo.exists) return;
