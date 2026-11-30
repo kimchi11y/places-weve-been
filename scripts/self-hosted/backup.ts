@@ -7,6 +7,7 @@ import { access, mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { copyPhotos, exportData, photoKeys } from '../../src/server/backup';
 import { localFolderPhotoStore } from '../../src/server/photos/local-folder';
+import { createSqliteTripStore } from '../../src/server/stores/sqlite';
 import { openSqliteFile } from '../../src/server/stores/sqlite-file';
 
 const data = path.resolve(process.env.DATA_DIR || 'data');
@@ -28,7 +29,7 @@ const copy = path.join(partial, 'atlas.db');
 const live = createClient({ url: `file:${database}`, timeout: 5000 });
 await live.execute({ sql: 'VACUUM INTO ?', args: [copy] });
 live.close();
-const rows = await exportData(await openSqliteFile(`file:${copy}`));
+const rows = await exportData(createSqliteTripStore(await openSqliteFile(`file:${copy}`)));
 
 const { copied, skipped, missing } = await copyPhotos(localFolderPhotoStore(data), localFolderPhotoStore(root), photoKeys(rows.photos.map((p) => p.id)), { skipExisting: true });
 await writeFile(path.join(partial, 'backup.json'), JSON.stringify(rows, null, 2));
