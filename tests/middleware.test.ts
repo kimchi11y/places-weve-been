@@ -107,7 +107,7 @@ describe('a site with its own login page', () => {
   });
 
   it('lets anyone reach the login page and the requests it makes, signed in or not', async () => {
-    for (const path of ['/login', '/login?next=%2F', '/api/login', '/api/logout']) {
+    for (const path of ['/login', '/login?next=%2F', '/login?next=%2Ftrips%2Fjeju-2025&apiKey=k&oobCode=abc&mode=signIn', '/api/login', '/api/logout']) {
       expect(await visit(path, { method: path.startsWith('/api') ? 'POST' : 'GET' })).toMatchObject({ status: 200, let: true });
     }
     site.viewer = { email: 'grandma@example.com' };
