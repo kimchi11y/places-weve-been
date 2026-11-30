@@ -47,7 +47,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return refuse(context, { reason: 'sign-in', status: 403, message: 'Please sign in to see this site.' });
   }
   if (forEditor && !canEdit(viewer)) {
-    return refuse(context, { reason: 'editors', status: 403, message: `${viewer.email} can see the site but not edit it. Ask whoever runs it to add you to EDITORS.` });
+    // Where the site keeps its own People list (Firebase), editors are made on its People screen
+    const how = signIn.people ? 'Ask an editor to make you an editor on the People screen.' : 'Ask whoever runs it to add you to EDITORS.';
+    return refuse(context, { reason: 'editors', status: 403, message: `${viewer.email} can see the site but not edit it. ${how}` });
   }
 
   // Other websites open in the same browser can send requests here too. They can't add this
