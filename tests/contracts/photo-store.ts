@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deletePhotoFiles, photoKey, type PhotoStore } from '../../src/server/photos/photo-store';
 
 /** What a backend gives the Photo store contract. Only `store` is required. */
@@ -20,6 +20,8 @@ const read = async (file: { body: ReadableStream<Uint8Array> }) => new Uint8Arra
 
 export function photoStoreContract({ name, create, available }: PhotoStoreContract) {
   describe(`${name} photo store`, () => {
+    // A cold emulator can take longer than vitest's 5 seconds to answer the first time
+    if (available) vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
     let harness: PhotoStoreHarness | undefined;
     let store: PhotoStore;
     let up: Promise<boolean> | undefined;

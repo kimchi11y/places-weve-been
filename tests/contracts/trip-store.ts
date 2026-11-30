@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ValidationError, type TripInput, type TripRecord } from '../../src/schema/trip';
 import { NotFoundError, type TripStore } from '../../src/server/stores/trip-store';
 
@@ -44,6 +44,8 @@ async function errorsOf(promise: Promise<unknown>) {
 
 export function tripStoreContract({ name, create, available }: TripStoreContract) {
   describe(`${name} trip store`, () => {
+    // A cold emulator can take longer than vitest's 5 seconds to answer the first time
+    if (available) vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
     let harness: TripStoreHarness | undefined;
     let store: TripStore;
     let up: Promise<boolean> | undefined;
