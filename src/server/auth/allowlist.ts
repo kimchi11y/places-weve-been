@@ -95,6 +95,10 @@ export function cachedAllowlist(allowlist: Allowlist, { now = Date.now, ttl = AL
       looked.catch(() => seen.delete(id));
       return looked;
     },
+    /** After this instance changes someone, so the change shows at once here (other instances catch up within the minute). */
+    forget(email: string) {
+      seen.delete(normalizeEmail(email));
+    },
   };
 }
 

@@ -2,9 +2,11 @@
  * The last-editor guard on the Firestore Allowlist, against the Firestore emulator
  * (`npm run test:emulators`). Skipped when the emulators aren't running.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { firestoreAllowlist, LastEditorError, type Allowlist } from '../src/server/auth/allowlist';
 import { clearFirestore, emulatorFirestore, emulatorsUp } from './firebase-emulator';
+
+if (emulatorsUp()) vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 }); // a cold emulator is slow the first time
 
 describe.skipIf(!emulatorsUp())('the Allowlist keeps an editor', () => {
   let allowlist: Allowlist;

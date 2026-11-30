@@ -195,3 +195,13 @@ textarea.story { margin-top: 10px; min-height: 200px; }
   .grid { grid-template-columns: 1fr; }
   .savebar { left: 0; }
 }
+
+/* ---- people ---- */
+.people-add { display: flex; align-items: flex-end; gap: 14px 18px; flex-wrap: wrap; }
+.people-add .field { flex: 1; min-width: 220px; }
+.people-error { color: #b3261e; font-size: 14px; }
+.people-list { list-style: none; padding: 8px 22px; }
+.people-list li { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #0000000f; flex-wrap: wrap; }
+.people-list li:last-child { border-bottom: 0; }
+.people-list .who { flex: 1; min-width: 200px; display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+.people-list .role { font-size: 13px; color: var(--ink-soft); width: 56px; }
