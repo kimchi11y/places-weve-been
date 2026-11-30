@@ -1,6 +1,6 @@
 /**
  * Photo files, straight from the photo store: /photos/<photo-id>/<size>.webp.
- * The bucket itself stays private; Cloudflare Access guards this route like every page.
+ * The bucket itself stays private; Whoever signs the site in (Cloudflare Access, Tailscale or the Firebase login) guards this route like every page.
  * Photos of drafts are only for editors, like the drafts themselves.
  */
 import type { APIRoute } from 'astro';
