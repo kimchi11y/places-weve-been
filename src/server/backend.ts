@@ -1,0 +1,37 @@
+/** Which backend a build is for, read from the committed backend.json. astro.config.mjs uses it to pick the code to include. */
+
+export type Backend = 'cloudflare' | 'firebase' | 'self-hosted';
+/** Where the built site runs. Firebase and self-hosted sites both run on a Node server. */
+export type PlatformName = 'cloudflare' | 'node';
+
+/** The shape of backend.json. */
+export interface BackendRecord {
+  backend: Backend;
+}
+
+const PLATFORM: Record<Backend, PlatformName> = { cloudflare: 'cloudflare', firebase: 'node', 'self-hosted': 'node' };
+
+function parse(record: string): Backend {
+  let value: unknown;
+  try {
+    value = JSON.parse(record);
+  } catch {
+    throw new Error('backend.json isn’t valid JSON. It should look like {"backend": "cloudflare"}.');
+  }
+  const backend = (value as { backend?: unknown } | null)?.backend;
+  if (typeof backend !== 'string' || !Object.hasOwn(PLATFORM, backend)) {
+    throw new Error('backend.json must say which backend: "cloudflare", "firebase" or "self-hosted".');
+  }
+  return backend as Backend;
+}
+
+/**
+ * `record` is backend.json's text, or undefined when the file doesn't exist, which means Cloudflare so
+ * sites that predate it keep working. `target` is the TARGET setting: "node" without a node-based backend
+ * recorded is the older way of asking for self-hosted.
+ */
+export function selectBackend(record: string | undefined, target?: string): { backend: Backend; platform: PlatformName } {
+  let backend: Backend = record === undefined ? 'cloudflare' : parse(record);
+  if (target === 'node' && PLATFORM[backend] === 'cloudflare') backend = 'self-hosted';
+  return { backend, platform: PLATFORM[backend] };
+}
