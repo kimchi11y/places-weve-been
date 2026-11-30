@@ -8,3 +8,4 @@ data/
 .wrangler/
 .dev.vars
 backups/
+*-debug.log

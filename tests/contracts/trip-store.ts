@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ValidationError, type TripInput, type TripRecord } from '../../src/schema/trip';
-import type { TripStore } from '../../src/server/stores/trip-store';
+import { NotFoundError, type TripStore } from '../../src/server/stores/trip-store';
 
 /**
  * What a backend gives the Trip store contract. `store` is the only thing every backend
@@ -215,6 +215,21 @@ export function tripStoreContract({ name, create, available }: TripStoreContract
       ]);
       expect(await errorsOf(store.saveTrip(trip.id, edit(trip, [], { coverPhotoId: 'falls' })))).toEqual(["The cover photo isn't in this trip any more."]);
       expect(await store.getTrip(trip.id)).toEqual(trip);
+    });
+
+    it('keeps every photo when several are added at the same moment', async () => {
+      const trip = await store.createTrip(jeju);
+      const { trip: saved } = await store.saveTrip(trip.id, edit(trip, [stop('Jeju City'), stop('Seogwipo')]));
+      const ids = Array.from({ length: 12 }, (_, i) => `p${i}`);
+      await Promise.all(ids.map((id, i) => store.addPhoto(trip.id, saved.stops[i % 2].id, photo(id, `${id}.jpg`))));
+      const found = (await store.getTrip(trip.id))!.stops.flatMap((s) => s.photos.map((p) => p.id));
+      expect(found.sort()).toEqual([...ids].sort());
+    });
+
+    it('refuses a photo for a stop the trip does not have', async () => {
+      const trip = await store.createTrip(jeju);
+      await expect(store.addPhoto(trip.id, 'no-such-stop', photo('p1', 'a.jpg'))).rejects.toBeInstanceOf(NotFoundError);
+      await expect(store.addPhoto('no-such-trip', 'no-such-stop', photo('p1', 'a.jpg'))).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('deleting a trip returns all its photo ids', async () => {
