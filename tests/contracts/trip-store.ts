@@ -276,5 +276,65 @@ export function tripStoreContract({ name, create, available }: TripStoreContract
       expect(await store.isPhotoPublished('p1')).toBe(false);
     });
   });
+
+  describe('backup rows', () => {
+    /** A trip with a postcard pick, a cover and a draft flag, plus a second, empty trip. */
+    async function filled() {
+      const trip = await store.createTrip(jeju);
+      const { trip: withStops } = await store.saveTrip(trip.id, edit(trip, [stop('Jeju City'), stop('Seogwipo', { code: 'SGP' })]));
+      const [city, falls] = withStops.stops;
+      await store.addPhoto(trip.id, city.id, photo('a', 'a.jpg', '2025-04-03 09:00:00'));
+      await store.addPhoto(trip.id, falls.id, photo('b', 'b.jpg'));
+      await store.addPhoto(trip.id, falls.id, photo('c', 'c.jpg', '2025-04-07 10:00:00'));
+      await store.saveTrip(trip.id, edit(withStops, [
+        { ...stop('Jeju City'), id: city.id, postcard: ['a'] },
+        { ...stop('Seogwipo', { code: 'SGP' }), id: falls.id, postcard: ['c', 'b'] },
+      ], { draft: false, story: 'The long story.', coverPhotoId: 'a' }));
+      await store.createTrip({ ...jeju, title: 'Busan' });
+      return trip.id;
+    }
+
+    it('lists every trip, stop and photo as plain rows', async () => {
+      const id = await filled();
+      const rows = await store.exportAll();
+      expect(rows.trips.map((t) => t.id).sort()).toEqual(['busan-2025', id]);
+      expect(rows.trips.find((t) => t.id === id)).toMatchObject({ draft: false, coverPhotoId: 'a', story: 'The long story.', countries: ['KR'] });
+      expect(rows.stops.map((s) => [s.name, s.position, s.tripId]).sort()).toEqual([['Jeju City', 0, id], ['Seogwipo', 1, id]]);
+      expect(rows.photos.map((p) => [p.id, p.postcard]).sort()).toEqual([['a', 0], ['b', 1], ['c', 0]]);
+      expect(rows.photos.find((p) => p.id === 'b')).toMatchObject({ fileName: 'b.jpg', takenAt: null, width: 2000, height: 1500 });
+      expect(Object.keys(rows.photos[0]).sort()).toEqual(['createdAt', 'fileName', 'height', 'id', 'postcard', 'stopId', 'takenAt', 'tripId', 'width']);
+    });
+
+    it('puts rows back into an empty store exactly as they were', async () => {
+      const id = await filled();
+      const rows = JSON.parse(JSON.stringify(await store.exportAll()));
+      const before = await store.getTrips({ drafts: true });
+      await store.replaceAll({ trips: [], stops: [], photos: [] });
+      expect(await store.getTrips({ drafts: true })).toEqual([]);
+      await store.replaceAll(rows);
+      expect(await store.getTrips({ drafts: true })).toEqual(before);
+      expect((await store.getTrip(id))!.stops[1].photos.map((p) => [p.id, p.postcard])).toEqual([['c', 0], ['b', 1]]);
+    });
+
+    it('replaces what was there, and can be run again', async () => {
+      const id = await filled();
+      const rows = await store.exportAll();
+      await store.deleteTrip(id);
+      const other = await store.createTrip({ ...jeju, title: 'Added later' });
+      await store.replaceAll(rows);
+      await store.replaceAll(rows);
+      expect(await store.getTrip(other.id)).toBeUndefined();
+      expect(await store.exportAll()).toEqual(rows);
+    });
+
+    it('changes nothing when the rows are inconsistent', async () => {
+      const id = await filled();
+      const before = await store.exportAll();
+      const broken = { ...before, photos: [{ ...before.photos[0], stopId: 'no-such-stop' }] };
+      await expect(store.replaceAll(broken)).rejects.toThrow();
+      expect(await store.exportAll()).toEqual(before);
+      expect(await store.getTrip(id)).toBeDefined();
+    });
+  });
   });
 }
