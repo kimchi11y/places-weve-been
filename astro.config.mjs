@@ -5,12 +5,13 @@ import { defineConfig, passthroughImageService } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 import node from '@astrojs/node';
 import react from '@astrojs/react';
-import { selectBackend } from './src/server/backend.ts';
+import { firebaseSiteConfig, selectBackend } from './src/server/backend.ts';
 
 // backend.json says which backend the site uses; without it the site is Cloudflare's.
 // `npm run build:node` still makes the site for your own server (self-hosted) when nothing else is recorded.
 const recordFile = fileURLToPath(new URL('./backend.json', import.meta.url));
-const { backend, platform } = selectBackend(existsSync(recordFile) ? readFileSync(recordFile, 'utf8') : undefined, process.env.TARGET);
+const record = existsSync(recordFile) ? readFileSync(recordFile, 'utf8') : undefined;
+const { backend, platform } = selectBackend(record, process.env.TARGET);
 const selfHosted = platform === 'node';
 // Only the chosen backend's module is bundled; it brings in just its own stores and sign-in.
 const backendModule = { cloudflare: 'cloudflare', 'self-hosted': 'node', firebase: 'firebase' }[backend];
@@ -29,5 +30,9 @@ export default defineConfig({
   session: false,
   integrations: [react()],
   devToolbar: { enabled: false },
-  vite: { resolve: { alias: { '#platform': fileURLToPath(new URL(`./src/server/platform/${backendModule}.ts`, import.meta.url)) } } },
+  vite: {
+    resolve: { alias: { '#platform': fileURLToPath(new URL(`./src/server/platform/${backendModule}.ts`, import.meta.url)) } },
+    // The Firebase project and bucket, for platform/firebase.ts (null for other backends)
+    define: { __FIREBASE_SITE__: JSON.stringify(firebaseSiteConfig(record)) },
+  },
 });
