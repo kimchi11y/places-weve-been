@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const site = vi.hoisted(() => ({
   viewer: null as { email: string } | null,
   signIn: true,
+  /** sign-in the site runs itself (Firebase): there is a login page */
+  login: false,
 }));
 vi.mock('astro:middleware', () => ({ defineMiddleware: (handler: unknown) => handler }));
 vi.mock('../src/server/runtime', () => ({
-  auth: () => (site.signIn ? { viewer: async () => site.viewer } : null),
+  auth: () => (site.signIn ? { viewer: async () => site.viewer, ...(site.login ? { login: {} } : {}) } : null),
   canEdit: (viewer: { email: string } | null) => viewer?.email === 'ana@example.com',
 }));
 import { onRequest } from '../src/middleware';
@@ -18,10 +20,10 @@ async function visit(path: string, { method = 'GET', headers = {} as Record<stri
   // Like pages/refused.astro, which takes its status from what the middleware left in locals
   const rewrite = vi.fn(async (_to: string) => new Response('the refusal', { status: (locals.refusal as App.Refusal).status }));
   const response = (await onRequest({ url: new URL(request.url), request, locals, rewrite } as never, next)) as Response;
-  return { status: response.status, type: response.headers.get('content-type'), body: await response.text(), let: next.mock.calls.length === 1, shown: rewrite.mock.calls[0]?.[0], locals };
+  return { status: response.status, location: response.headers.get('location'), type: response.headers.get('content-type'), body: await response.text(), let: next.mock.calls.length === 1, shown: rewrite.mock.calls[0]?.[0], locals };
 }
 
-beforeEach(() => Object.assign(site, { viewer: null, signIn: true }));
+beforeEach(() => Object.assign(site, { viewer: null, signIn: true, login: false }));
 
 describe('who gets in', () => {
   it('keeps everything closed until sign-in is set up', async () => {
@@ -86,5 +88,53 @@ describe('changes from other websites', () => {
       expect(await visit('/admin/api/trips', { method, headers: { 'x-places-weve-been': 'yes' } })).toMatchObject({ status: 403, let: false });
       expect(await visit('/admin/api/trips', { method, headers: { 'x-places-weve-been': '1' } })).toMatchObject({ status: 200, let: true });
     }
+  });
+});
+
+describe('a site with its own login page', () => {
+  beforeEach(() => { site.login = true; });
+
+  it('sends people who are not signed in from pages to the login page, remembering where they were going', async () => {
+    expect(await visit('/')).toMatchObject({ status: 302, location: '/login', let: false });
+    expect(await visit('/trips/jeju-2025?tab=1')).toMatchObject({ status: 302, location: '/login?next=%2Ftrips%2Fjeju-2025%3Ftab%3D1' });
+    expect(await visit('/admin')).toMatchObject({ status: 302, location: '/login?next=%2Fadmin' });
+  });
+
+  it('keeps short refusals for the editor’s requests, photos and changes', async () => {
+    expect(await visit('/admin/api/trips')).toMatchObject({ status: 403, location: null, type: 'application/json' });
+    expect(await visit('/photos/p1/full')).toMatchObject({ status: 403, location: null, type: 'text/plain; charset=utf-8' });
+    expect(await visit('/', { method: 'POST' })).toMatchObject({ status: 403, location: null });
+  });
+
+  it('lets anyone reach the login page and the requests it makes, signed in or not', async () => {
+    for (const path of ['/login', '/login?next=%2F', '/api/login', '/api/logout']) {
+      expect(await visit(path, { method: path.startsWith('/api') ? 'POST' : 'GET' })).toMatchObject({ status: 200, let: true });
+    }
+    site.viewer = { email: 'grandma@example.com' };
+    expect(await visit('/login')).toMatchObject({ status: 200, let: true, locals: { viewer: site.viewer } });
+  });
+
+  it('is not fooled by look-alike paths', async () => {
+    for (const path of ['/login/anything', '/api/login/x', '/loginx', '/api']) {
+      expect(await visit(path)).toMatchObject({ status: 302, let: false });
+    }
+  });
+
+  it('still keeps everyone closed out until sign-in is set up', async () => {
+    site.signIn = false;
+    expect(await visit('/login')).toMatchObject({ status: 503, let: false });
+  });
+
+  it('still keeps non-editors out of the editor, and the editor header check', async () => {
+    site.viewer = { email: 'grandma@example.com' };
+    expect(await visit('/admin')).toMatchObject({ status: 403, let: false });
+    site.viewer = { email: 'ana@example.com' };
+    expect(await visit('/admin/api/trips', { method: 'POST' })).toMatchObject({ status: 403, let: false });
+  });
+});
+
+describe('a site without a login page', () => {
+  it('has no login page to reach: /login is closed like everything else', async () => {
+    expect(await visit('/login')).toMatchObject({ status: 403, let: false });
   });
 });

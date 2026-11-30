@@ -20,3 +20,9 @@
   .lost .card { padding: 44px 40px 36px; rotate: -1deg; }
   .lost .stamp-wrap { width: 116px; }
 }
+
+/* the login page */
+.lost .problem { margin: -12px 0 20px; padding: 12px 16px; border-radius: 14px; background: var(--tint); color: var(--ink); }
+.lost .problem b { overflow-wrap: anywhere; }
+.lost .google:disabled { opacity: .7; cursor: progress; }
+.lost .google:disabled:active { transform: none; }

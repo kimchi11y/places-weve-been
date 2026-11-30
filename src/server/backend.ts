@@ -51,3 +51,21 @@ export function firebaseSiteConfig(record: string | undefined): FirebaseSiteConf
   }
   return { projectId: web.projectId, storageBucket: web.storageBucket };
 }
+
+/** What the login page needs to sign in with Google: the public web config, also from backend.json. */
+export interface FirebaseWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+}
+
+/** null unless the record is for Firebase; throws if a value is missing. */
+export function firebaseWebConfig(record: string | undefined): FirebaseWebConfig | null {
+  if (record === undefined || selectBackend(record).backend !== 'firebase') return null;
+  const { apiKey, authDomain, projectId, appId } = (JSON.parse(record) as { firebase?: Partial<FirebaseWebConfig> }).firebase ?? {};
+  if (!apiKey || !authDomain || !projectId || !appId) {
+    throw new Error('backend.json needs "firebase": {"apiKey": …, "authDomain": …, "projectId": …, "appId": …} for the login page. Run `npm run setup` again.');
+  }
+  return { apiKey, authDomain, projectId, appId };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firebaseSiteConfig } from '../src/server/backend';
+import { firebaseSiteConfig, firebaseWebConfig } from '../src/server/backend';
 import { EMULATOR_HOSTS, firebaseTarget } from '../src/server/firebase-app';
 
 const config = { projectId: 'trips-123', storageBucket: 'trips-123.firebasestorage.app' };
@@ -11,6 +11,14 @@ describe('the Firebase project the site uses', () => {
     expect(firebaseSiteConfig(JSON.stringify({ backend: 'cloudflare' }))).toBeNull();
     expect(firebaseSiteConfig(undefined)).toBeNull();
     expect(() => firebaseSiteConfig(JSON.stringify({ backend: 'firebase' }))).toThrow(/npm run setup/);
+  });
+
+  it('reads the public web config the login page signs in with', () => {
+    const record = JSON.stringify({ backend: 'firebase', firebase: { ...config, apiKey: 'k', authDomain: 'a', appId: 'i', extra: 'ignored' } });
+    expect(firebaseWebConfig(record)).toEqual({ apiKey: 'k', authDomain: 'a', projectId: 'trips-123', appId: 'i' });
+    expect(firebaseWebConfig(JSON.stringify({ backend: 'cloudflare' }))).toBeNull();
+    expect(firebaseWebConfig(undefined)).toBeNull();
+    expect(() => firebaseWebConfig(JSON.stringify({ backend: 'firebase', firebase: config }))).toThrow(/apiKey/);
   });
 
   it('uses the emulators in dev, whatever project backend.json names', () => {
