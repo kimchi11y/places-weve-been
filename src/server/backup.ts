@@ -1,12 +1,12 @@
 /**
- * What `npm run backup` and `npm run restore` do, apart from talking to Cloudflare. A backup
- * is every row of the database as JSON, plus the photo files. Rows are copied as they are, so
- * ids, dates and postcard picks come back exactly; the tables must be up to date first.
+ * What `npm run backup` and `npm run restore` do, whichever backend they talk to. A backup is
+ * every trip, stop and photo record as JSON (the rows of the SQL tables, whatever the backend
+ * keeps them in), plus the photo files. Rows are copied as they are, so ids, dates and postcard
+ * picks come back exactly, and a backup from one backend restores into another.
  */
-import { photos, stops, trips } from '../schema/tables';
 import type { PhotoRow, StopRow, TripRow } from '../schema/trip';
 import { PHOTO_SIZES, photoKey, type PhotoSize, type PhotoStore } from './photos/photo-store';
-import type { AtlasDb } from './stores/sqlite';
+import type { TripStore } from './stores/trip-store';
 
 export interface BackupData {
   version: 1;
@@ -16,28 +16,29 @@ export interface BackupData {
   photos: PhotoRow[];
 }
 
-export async function exportData(db: AtlasDb): Promise<BackupData> {
+/** Every trip, stop and photo record in the Trip store. */
+export async function exportData(store: TripStore): Promise<BackupData> {
+  return { version: 1, createdAt: new Date().toISOString(), ...(await store.exportAll()) };
+}
+
+const withDefaults = <T>(defaults: Partial<T>, row: T): T => ({ ...defaults, ...row });
+
+/**
+ * Fills in what an older backup didn't record, so it reads like a current one. Everything else
+ * is kept as it is: ids, dates, postcard picks and the cover.
+ */
+function upgrade(data: BackupData): Omit<BackupData, 'version' | 'createdAt'> {
   return {
-    version: 1,
-    createdAt: new Date().toISOString(),
-    trips: await db.select().from(trips),
-    stops: await db.select().from(stops),
-    photos: await db.select().from(photos),
+    trips: data.trips.map((t) => withDefaults<TripRow>({ story: '', vlog: null, coverPhotoId: null, draft: true }, t)),
+    stops: data.stops.map((s) => withDefaults<StopRow>({ notes: [] }, s)),
+    photos: data.photos.map((p) => withDefaults<PhotoRow>({ takenAt: null, postcard: null }, p)),
   };
 }
 
-/** Replaces everything in the database, as one batch. Safe to run again if it's interrupted. */
-export async function importData(db: AtlasDb, data: BackupData) {
+/** Replaces everything in the Trip store. Safe to run again if it's interrupted. */
+export async function importData(store: TripStore, data: BackupData) {
   if (data.version !== 1) throw new Error(`This backup has version ${data.version}, which this copy of the site can't read.`);
-  const queries = [
-    db.delete(photos),
-    db.delete(stops),
-    db.delete(trips),
-    ...data.trips.map((row) => db.insert(trips).values(row)),
-    ...data.stops.map((row) => db.insert(stops).values(row)),
-    ...data.photos.map((row) => db.insert(photos).values(row)),
-  ];
-  await db.batch(queries as unknown as Parameters<AtlasDb['batch']>[0]);
+  await store.replaceAll(upgrade(data));
 }
 
 /**
@@ -88,8 +89,8 @@ export async function missingFiles(saved: PhotoStore, keys: string[]) {
 }
 
 /** Puts a backup in place of everything there now. Say what will be lost, and ask, before calling this. */
-export async function replaceAll({ db, photos, saved, backup, concurrency, onFile }: {
-  db: AtlasDb;
+export async function replaceAll({ store, photos, saved, backup, concurrency, onFile }: {
+  store: TripStore;
   photos: PhotoStore;
   /** where the backup's photo files are */
   saved: PhotoStore;
@@ -97,10 +98,10 @@ export async function replaceAll({ db, photos, saved, backup, concurrency, onFil
   concurrency?: number;
   onFile?: (done: number, total: number) => void;
 }) {
-  const current = await exportData(db);
+  const current = await exportData(store);
   // New files first, then the database, then old files: a failure never leaves rows without photos.
   const { copied } = await copyPhotos(saved, photos, photoKeys(backup.photos.map((p) => p.id)), { concurrency, onFile });
-  await importData(db, backup);
+  await importData(store, backup);
   const keep = new Set(backup.photos.map((p) => p.id));
   const stale = photoKeys(current.photos.map((p) => p.id).filter((id) => !keep.has(id)));
   await photos.delete(stale);

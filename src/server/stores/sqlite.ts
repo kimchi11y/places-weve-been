@@ -124,6 +124,21 @@ export function createSqliteTripStore(db: AtlasDb): TripStore {
       return rows.length > 0;
     },
 
+    async exportAll() {
+      return { trips: await db.select().from(trips), stops: await db.select().from(stops), photos: await db.select().from(photos) };
+    },
+
+    async replaceAll(rows) {
+      await run([
+        db.delete(photos),
+        db.delete(stops),
+        db.delete(trips),
+        ...rows.trips.map((row) => db.insert(trips).values(row)),
+        ...rows.stops.map((row) => db.insert(stops).values(row)),
+        ...rows.photos.map((row) => db.insert(photos).values(row)),
+      ]);
+    },
+
     async removePhoto(id) {
       await run([
         db.update(trips).set({ coverPhotoId: null }).where(eq(trips.coverPhotoId, id)),

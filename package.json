@@ -12,7 +12,7 @@
     "check": "astro check",
     "test": "vitest run",
     "emulators": "firebase emulators:start --only auth,firestore,storage --project demo-places",
-    "test:emulators": "firebase emulators:exec --only firestore,storage --project demo-places \"vitest run tests/store-contracts.test.ts\"",
+    "test:emulators": "firebase emulators:exec --only firestore,storage --project demo-places \"vitest run --no-file-parallelism tests/store-contracts.test.ts tests/backup.test.ts\"",
     "db:generate": "drizzle-kit generate --name",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "setup": "tsx scripts/setup/run.ts",

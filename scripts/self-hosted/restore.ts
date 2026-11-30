@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { exportData, missingFiles, photoKeys, replaceAll, type BackupData } from '../../src/server/backup';
 import { localFolderPhotoStore } from '../../src/server/photos/local-folder';
+import { createSqliteTripStore } from '../../src/server/stores/sqlite';
 import { openSqliteFile } from '../../src/server/stores/sqlite-file';
 
 const stop = (message: string): never => {
@@ -22,8 +23,8 @@ const saved = localFolderPhotoStore(root);
 const absent = await missingFiles(saved, photoKeys(backup.photos.map((p) => p.id)));
 if (absent.length) stop(`${absent.length} of this backup's photo files aren't in backups/photos. Nothing was changed.`);
 
-const db = await openSqliteFile(`file:${path.join(data, 'atlas.db')}`);
-const current = await exportData(db);
+const store = createSqliteTripStore(await openSqliteFile(`file:${path.join(data, 'atlas.db')}`));
+const current = await exportData(store);
 console.log(`Backup from ${backup.createdAt}: ${backup.trips.length} trips, ${backup.photos.length} photos.`);
 console.log(`Your site has now: ${current.trips.length} trips, ${current.photos.length} photos. They will be replaced.`);
 const prompt = createInterface({ input: process.stdin, output: process.stdout });
@@ -34,5 +35,5 @@ if (answer.trim() !== 'replace') {
   process.exit(0);
 }
 
-const { copied, removed } = await replaceAll({ db, photos: localFolderPhotoStore(data), saved, backup });
+const { copied, removed } = await replaceAll({ store,photos: localFolderPhotoStore(data), saved, backup });
 console.log(`Restored. ${copied} photo files copied, ${removed} old ones removed.`);
