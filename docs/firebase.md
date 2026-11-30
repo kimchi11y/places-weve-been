@@ -92,7 +92,7 @@ Either way the browser ends up with Firebase's proof, hands it to the site, and 
 
 Sign-up is closed. Someone who signs in correctly but isn't on the Allowlist is told so and gets no cookie.
 
-There is a route to end the session (`/api/logout`), but no Sign out button calls it yet. To sign out, clear the site's cookies in the browser.
+**Sign out** is in the bar on the home page (next to Edit) and at the bottom of the editor's sidebar. It ends the session (`/api/logout`) and goes to the sign-in page. It only shows on a site with its own sign-in, so not under `npm run dev`, where everyone is signed in as an editor.
 
 ### Email-link caveats
 

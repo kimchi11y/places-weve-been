@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createGlobe, type Globe } from '../lib/globe/engine';
 import type { Stats, Trip } from '../lib/types';
+import SignOutButton from './SignOutButton';
 import { Icon, Sticker } from './icons';
 import Journals from './Journals';
 import SearchPalette, { useShortcutLabel } from './SearchPalette';
@@ -13,6 +14,8 @@ interface Props {
   trips: Trip[];
   stats: Stats;
   canEdit: boolean;
+  /** the site has its own sign-in (Firebase) and this viewer is signed in */
+  canSignOut?: boolean;
 }
 
 /** The trip a URL asks for: every open trip has its own address, so the Back button just works. */
@@ -21,7 +24,7 @@ const tripInUrl = (trips: Trip[]) => {
   return trips.find((t) => t.id === id) ?? null;
 };
 
-export default function GlobeExplorer({ trips, stats, canEdit }: Props) {
+export default function GlobeExplorer({ trips, stats, canEdit, canSignOut = false }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const pinsRef = useRef<HTMLDivElement>(null);
@@ -229,6 +232,7 @@ export default function GlobeExplorer({ trips, stats, canEdit }: Props) {
           <Icon name="search" /><span>Search</span>{shortcut && <kbd>{shortcut}</kbd>}
         </button>
         {canEdit && <a className="tab-edit" href="/admin"><Icon name="pencil" /><span>Edit</span></a>}
+        {canSignOut && <SignOutButton className="tab-signout"><Icon name="out" /><span>Sign out</span></SignOutButton>}
       </nav>
 
       <TripSheet trip={trip} stop={stop} picker={picker} onStop={showStop} onPick={open} onClose={close} />

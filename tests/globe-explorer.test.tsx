@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GlobeExplorer from '../src/components/GlobeExplorer';
@@ -88,6 +88,20 @@ describe('the Edit button', () => {
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     show(true);
     expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/admin');
+  });
+});
+
+describe('the Sign out button on the home page', () => {
+  const show = (canSignOut?: boolean) => render(<GlobeExplorer trips={[jeju]} stats={{ trips: 1, countries: 1, days: 5 }} canEdit={false} canSignOut={canSignOut} />);
+
+  it('shows only where the site has its own sign-in', () => {
+    history.replaceState(null, '', '/');
+    show().unmount();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    show(false).unmount();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    show(true);
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 });
 
