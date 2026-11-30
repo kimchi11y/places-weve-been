@@ -36,9 +36,9 @@ Choose **2) Firebase**. It asks for the five values in the web app's config (`ap
 | `backend.json` | `{"backend": "firebase", "firebase": {…the five values…}}`. These values are public (every visitor's browser gets them), so this file is meant to be committed. Cloud Run builds from it |
 | `.env` | `FIREBASE_FIRST_EDITOR=<email>`. Git ignores this file |
 | `firestore.rules`, `storage.rules` | Deny everything. The site's server doesn't go through rules, and nothing else should reach your data |
-| `firebase.json`, `.firebaserc` | Tell the Firebase CLI about the rules, and the project. Written only if you don't have them already (an existing `firebase.json` is added to, not replaced) |
+| `firebase.json`, `.firebaserc` | Tell the Firebase CLI about the rules, the index file and the project. Written only if you don't have them already (an existing `firebase.json` is added to, not replaced) |
 
-It never overwrites a file without asking. If the Firebase CLI is installed, it also offers to deploy the rules (the default answer is no).
+It never overwrites a file without asking. If the Firebase CLI is installed, it also offers to deploy the rules, the index and Storage (the default answer is no).
 
 This wizard has been checked in tests, but nobody has run its Firebase questions by hand in a terminal yet. If it stumbles, please [open an issue](https://github.com/razmans/places-weve-been/issues).
 
@@ -49,7 +49,7 @@ npx firebase login
 npx firebase deploy --only firestore:rules,firestore:indexes,storage --project <your project id>
 ```
 
-The wizard's own offer deploys the rules and Storage only. The trip list also needs a Firestore index (`firestore.indexes.json`: `draft` ascending, `startDate` descending), which the emulator doesn't ask for but a real project does, so deploy it too. Without it, listing the trips fails on a real project.
+The wizard's own offer runs the same command. The trip list needs the Firestore index in `firestore.indexes.json` (`draft` ascending, `startDate` descending), which the emulator doesn't ask for but a real project does. Without it, listing the trips fails on a real project.
 
 ### 4. Put the site on Cloud Run
 
@@ -63,7 +63,7 @@ Optional: `REGION` (default `europe-west1`) and `SERVICE` (default `places-weve-
 1. Turns on Cloud Run, Cloud Build and Artifact Registry.
 2. Creates a service account for the site (`<service>-run@<project>.iam.gserviceaccount.com`) if it doesn't exist.
 3. Gives that account only: `roles/datastore.user` (Firestore, on the project), `roles/firebaseauth.admin` (on the project; making a session cookie needs it) and `roles/storage.objectAdmin` (on the photo bucket only).
-4. Runs `gcloud run deploy --source .`, which builds the `Dockerfile` in the cloud, with `--allow-unauthenticated`, `HOST=0.0.0.0` and `FIREBASE_FIRST_EDITOR`.
+4. Runs `gcloud run deploy --source .`, which builds the `Dockerfile` in the cloud, with `--allow-unauthenticated`, and sets `HOST=0.0.0.0` and `FIREBASE_FIRST_EDITOR` with `--update-env-vars`, so any other environment variables you have added to the service are kept on a re-deploy.
 
 Some things that follow from that:
 
@@ -92,7 +92,7 @@ Either way the browser ends up with Firebase's proof, hands it to the site, and 
 
 Sign-up is closed. Someone who signs in correctly but isn't on the Allowlist is told so and gets no cookie.
 
-There is a route to end the session (`/api/logout`), but no Sign out button calls it yet. To sign out, clear the site's cookies in the browser.
+**Sign out** is in the bar on the home page (next to Edit) and at the bottom of the editor's sidebar. It ends the session (`/api/logout`) and goes to the sign-in page. It only shows on a site with its own sign-in, so not under `npm run dev`, where everyone is signed in as an editor.
 
 ### Email-link caveats
 

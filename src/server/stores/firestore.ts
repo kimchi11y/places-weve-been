@@ -79,7 +79,12 @@ export function createFirestoreTripStore(db: Firestore): TripStore {
     return (drafts ? trips : trips.where('draft', '==', false)).orderBy('startDate', 'desc');
   };
 
-  /** Batches of at most 500 writes, one after the other. */
+  /**
+   * Batches of at most 500 writes, one after the other. Firestore no longer limits how many writes
+   * a commit or transaction may hold (only the request size, 10 MiB), so a trip with hundreds of
+   * photos is deleted or saved in one transaction (see the contract's 600-photo tests). A restore
+   * is different: its documents carry content, so it goes in small requests rather than one big one.
+   */
   async function commitInChunks(writes: ((batch: WriteBatch) => void)[]) {
     for (let i = 0; i < writes.length; i += 500) {
       const batch = db.batch();
@@ -93,9 +98,15 @@ export function createFirestoreTripStore(db: Firestore): TripStore {
 
     async getTrips({ drafts = false } = {}) {
       const { docs } = await newestFirst(drafts).get();
-      return Promise.all(
-        docs.map(async (d) => assemble(d.data() as TripDoc, (await photosOf(d.id).get()).docs.map((p) => p.data() as PhotoRow))),
-      );
+      // One query per 30 trips (the most an `in` filter takes), not one per trip.
+      const ids = docs.map((d) => d.id);
+      const batches = Array.from({ length: Math.ceil(ids.length / 30) }, (_, i) => ids.slice(i * 30, i * 30 + 30));
+      const found = await Promise.all(batches.map((batch) => db.collection('photos').where('tripId', 'in', batch).get()));
+      const byTrip = new Map<string, PhotoRow[]>();
+      for (const photo of found.flatMap((snap) => snap.docs.map((d) => d.data() as PhotoRow))) {
+        byTrip.set(photo.tripId, [...(byTrip.get(photo.tripId) ?? []), photo]);
+      }
+      return docs.map((d) => assemble(d.data() as TripDoc, byTrip.get(d.id) ?? []));
     },
 
     async listTrips({ drafts = false } = {}) {
@@ -188,7 +199,7 @@ export function createFirestoreTripStore(db: Firestore): TripStore {
     },
 
     /**
-     * Not one transaction (a big restore wouldn't fit in one): everything new is written first,
+     * Not one transaction (a big restore could pass the request size limit): everything new is written first,
      * then what's no longer wanted is deleted. An interrupted restore leaves a mix, but running
      * it again finishes the job.
      */
@@ -209,7 +220,7 @@ export function createFirestoreTripStore(db: Firestore): TripStore {
       await commitInChunks(stale.map((ref) => (batch: WriteBatch) => batch.delete(ref)));
     },
 
-        async removePhoto(id) {
+    async removePhoto(id) {
       await db.runTransaction(async (tx) => {
         const photo = await tx.get(photoRef(id));
         if (!photo.exists) return;

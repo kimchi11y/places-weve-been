@@ -61,7 +61,7 @@ describe('setup plan: Firebase', () => {
 
   it('wires deny-all rules and the project when no firebase files exist', () => {
     const plan = planSetup(answers, { envExample, existing: {} });
-    expect(JSON.parse(file(plan, 'firebase.json')!.content)).toEqual({ firestore: { rules: 'firestore.rules' }, storage: { rules: 'storage.rules' } });
+    expect(JSON.parse(file(plan, 'firebase.json')!.content)).toEqual({ firestore: { rules: 'firestore.rules', indexes: 'firestore.indexes.json' }, storage: { rules: 'storage.rules' } });
     expect(file(plan, 'firestore.rules')!.content).toMatch(/allow read, write: if false/);
     expect(file(plan, 'storage.rules')!.content).toMatch(/allow read, write: if false/);
     expect(JSON.parse(file(plan, '.firebaserc')!.content)).toEqual({ projects: { default: 'my-app' } });
@@ -76,12 +76,17 @@ describe('setup plan: Firebase', () => {
     const plan = planSetup(answers, { envExample, existing });
     expect(file(plan, 'firestore.rules')).toBeUndefined();
     expect(file(plan, '.firebaserc')).toBeUndefined();
-    expect(JSON.parse(file(plan, 'firebase.json')!.content)).toEqual({ firestore: { rules: 'my.rules' }, storage: { rules: 'storage.rules' }, emulators: { auth: { port: 9099 } } });
+    expect(JSON.parse(file(plan, 'firebase.json')!.content)).toEqual({ firestore: { rules: 'my.rules', indexes: 'firestore.indexes.json' }, storage: { rules: 'storage.rules' }, emulators: { auth: { port: 9099 } } });
   });
 
   it('does not touch firebase.json when the wiring is already there', () => {
-    const existing = { 'firebase.json': JSON.stringify({ firestore: { rules: 'a' }, storage: { rules: 'b' } }) };
+    const existing = { 'firebase.json': JSON.stringify({ firestore: { rules: 'a', indexes: 'c' }, storage: { rules: 'b' } }) };
     expect(file(planSetup(answers, { envExample, existing }), 'firebase.json')).toBeUndefined();
+  });
+
+  it('adds the index to a firebase.json that only has rules', () => {
+    const existing = { 'firebase.json': JSON.stringify({ firestore: { rules: 'a' }, storage: { rules: 'b' } }) };
+    expect(JSON.parse(file(planSetup(answers, { envExample, existing }), 'firebase.json')!.content)).toEqual({ firestore: { rules: 'a', indexes: 'firestore.indexes.json' }, storage: { rules: 'b' } });
   });
 
   it('prints the manual console checklist', () => {
@@ -94,8 +99,8 @@ describe('setup plan: Firebase', () => {
     expect(() => planSetup({ ...answers, web: { ...web, apiKey: '' } }, { envExample, existing: {} })).toThrow(/apiKey/);
   });
 
-  it('offers a rules deploy for the project', () => {
-    expect(planSetup(answers, { envExample, existing: {} }).deployCommand).toEqual(['firebase', 'deploy', '--only', 'firestore:rules,storage', '--project', 'my-app']);
+  it('offers a deploy of the rules, the index and Storage for the project', () => {
+    expect(planSetup(answers, { envExample, existing: {} }).deployCommand).toEqual(['firebase', 'deploy', '--only', 'firestore:rules,firestore:indexes,storage', '--project', 'my-app']);
     expect(planSetup({ backend: 'cloudflare' }, { envExample, existing: {} }).deployCommand).toBeUndefined();
   });
 });

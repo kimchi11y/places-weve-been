@@ -5,10 +5,12 @@ const site = vi.hoisted(() => ({
   signIn: true,
   /** sign-in the site runs itself (Firebase): there is a login page */
   login: false,
+  /** the site keeps its own People list (Firebase) */
+  people: false,
 }));
 vi.mock('astro:middleware', () => ({ defineMiddleware: (handler: unknown) => handler }));
 vi.mock('../src/server/runtime', () => ({
-  auth: () => (site.signIn ? { viewer: async () => site.viewer, ...(site.login ? { login: {} } : {}) } : null),
+  auth: () => (site.signIn ? { viewer: async () => site.viewer, ...(site.login ? { login: {} } : {}), ...(site.people ? { people: {} } : {}) } : null),
   canEdit: (viewer: { email: string } | null) => viewer?.email === 'ana@example.com',
 }));
 import { onRequest } from '../src/middleware';
@@ -23,7 +25,7 @@ async function visit(path: string, { method = 'GET', headers = {} as Record<stri
   return { status: response.status, location: response.headers.get('location'), type: response.headers.get('content-type'), body: await response.text(), let: next.mock.calls.length === 1, shown: rewrite.mock.calls[0]?.[0], locals };
 }
 
-beforeEach(() => Object.assign(site, { viewer: null, signIn: true, login: false }));
+beforeEach(() => Object.assign(site, { viewer: null, signIn: true, login: false, people: false }));
 
 describe('who gets in', () => {
   it('keeps everything closed until sign-in is set up', async () => {
@@ -45,6 +47,16 @@ describe('who gets in', () => {
     for (const path of ['/admin', '/admin/', '/admin/api/trips', '/admin/api/trips/jeju-2025/photos']) {
       expect(await visit(path)).toMatchObject({ status: 403, let: false });
     }
+  });
+
+  it('tells people on a site with a People screen to ask an editor, not to edit EDITORS', async () => {
+    site.viewer = { email: 'grandma@example.com' };
+    expect((await visit('/admin/api/trips')).body).toContain('Ask whoever runs it to add you to EDITORS.');
+    site.people = true;
+    const refused = await visit('/admin/api/trips');
+    expect(refused.body).toContain('grandma@example.com can see the site but not edit it. Ask an editor to make you an editor on the People screen.');
+    expect(refused.body).not.toContain('EDITORS');
+    expect((await visit('/admin/api/trips')).status).toBe(403);
   });
 
   it('lets editors in', async () => {

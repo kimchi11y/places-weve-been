@@ -83,4 +83,24 @@ describe('where the login page sends people afterwards', () => {
     expect(nextPage('/admin')).toBe('/admin');
     for (const bad of [null, '', 'https://evil.example/', '//evil.example', '/\\evil.example', 'trips', '/login', '/api/logout']) expect(nextPage(bad)).toBe('/');
   });
+
+  it('refuses tricks browsers read as another website', () => {
+    const bad = ['/\t/evil.com', '/\n/evil.com', '/\r/evil.com', '/\t\\evil.com', '/\\evil.com', '/\\\\evil.com', '///evil.com', '////evil.com', '/\u0000/evil.com', '/\u007f/x', '/trips/a\nb', 'javascript:alert(1)', ' //evil.com', '\t//evil.com', 'https:evil.com', '/login\t'];
+    for (const wanted of bad) expect(nextPage(wanted), JSON.stringify(wanted)).toBe('/');
+    // What the login page really receives after decoding ?next=%2F%09%2Fevil.com.
+    expect(nextPage(new URL('https://atlas.example/login?next=%2F%09%2Fevil.com').searchParams.get('next'))).toBe('/');
+  });
+
+  it('keeps ordinary paths, queries and fragments, and normalises dots', () => {
+    expect(nextPage('/')).toBe('/');
+    expect(nextPage('/trips/jeju-2025')).toBe('/trips/jeju-2025');
+    expect(nextPage('/admin?tab=people#top')).toBe('/admin?tab=people#top');
+    expect(nextPage('/trips/a%20b?x=%2F%2Fevil.com')).toBe('/trips/a%20b?x=%2F%2Fevil.com');
+    // Still-encoded characters are plain path text to a browser, so they stay on this site.
+    expect(nextPage('/%09/evil.com')).toBe('/%09/evil.com');
+    expect(nextPage('/%2F/evil.com')).toBe('/%2F/evil.com');
+    expect(nextPage('/a/../trips/x')).toBe('/trips/x');
+    expect(nextPage('/a/../../login')).toBe('/');
+    expect(nextPage('/trips/x/../../api/logout')).toBe('/');
+  });
 });

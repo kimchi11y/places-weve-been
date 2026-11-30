@@ -5,6 +5,7 @@ import type { NewTripInput, PhotoRow, StopRow, TripInput, TripRecord, TripSummar
 import { photoUrl } from '../server/photos/photo-store';
 import { api, ApiError } from './api';
 import People from './People';
+import SignOutButton from '../components/SignOutButton';
 import { preparePhoto } from './prepare-photo';
 
 /** A stop as the form edits it. `id` is missing until a new stop is first saved. */
@@ -58,7 +59,8 @@ const blankStop = (date: string): EditStop => ({
 interface Country { code: string; name: string }
 
 /** `people`: this site keeps an Allowlist, so the editor has a People screen */
-export default function Editor({ people = false }: { people?: boolean }) {
+/** `canSignOut`: the site has its own sign-in, so the sidebar offers Sign out */
+export default function Editor({ people = false, canSignOut = false }: { people?: boolean; canSignOut?: boolean }) {
   const [trips, setTrips] = useState<TripSummary[]>([]);
   const [countries] = useState<Country[]>(allCountries);
   const [trip, setTrip] = useState<EditTrip | null>(null);
@@ -253,6 +255,7 @@ export default function Editor({ people = false }: { people?: boolean }) {
         {people && (
           <button className={`trip-link${onPeople ? ' active' : ''}`} onClick={() => setOnPeople(true)}>People</button>
         )}
+        {canSignOut && <SignOutButton className="trip-link sign-out" />}
         <p className="hint">
           Saved changes show on the site straight away. Photos are added and deleted as soon as you do it.
         </p>

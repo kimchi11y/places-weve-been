@@ -1,7 +1,7 @@
 ---
 // The trip editor. Only editors get here (src/middleware.ts). The People screen is offered only where the site keeps an Allowlist (Firebase).
 import Editor from '../../admin/Editor';
-import { people } from '../../server/runtime';
+import { auth, people } from '../../server/runtime';
 import '../../styles/tokens.css';
 import '../../admin/editor.css';
 ---
@@ -17,6 +17,6 @@ import '../../admin/editor.css';
     <title>Trip editor</title>
   </head>
   <body>
-    <Editor client:only="react" people={!!people()} />
+    <Editor client:only="react" people={!!people()} canSignOut={!!auth()?.login} />
   </body>
 </html>

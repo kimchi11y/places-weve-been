@@ -19,6 +19,14 @@ interface Options {
   env: Record<string, string | undefined>;
 }
 
+/** Why a run against the real project must not go ahead while emulator variables are set, or undefined. */
+export function emulatorVariablesRefusal(projectId: string, env: Record<string, string | undefined>): string | undefined {
+  // The Admin SDK would quietly use the emulators instead of the real project.
+  const set = Object.keys(EMULATOR_HOSTS).filter((name) => env[name]);
+  if (!set.length) return undefined;
+  return `${set.join(', ')} ${set.length > 1 ? 'are' : 'is'} set, so the emulator would be used instead of ${projectId}. Unset ${set.length > 1 ? 'them' : 'it'} and run again.`;
+}
+
 export function planSeed({ record, remote, interactive, env }: Options): SeedPlan {
   const site = firebaseSiteConfig(record);
   if (!site) {
@@ -29,11 +37,8 @@ export function planSeed({ record, remote, interactive, env }: Options): SeedPla
 
   // Checked before anything connects, so without someone at the keyboard the real project is never reached.
   if (!interactive) throw new SeedRefused('Seeding your real Firebase project needs someone at the keyboard. Run this in a terminal.');
-  // The Admin SDK would quietly use the emulators instead of the real project.
-  const set = Object.keys(EMULATOR_HOSTS).filter((name) => env[name]);
-  if (set.length) {
-    throw new SeedRefused(`${set.join(', ')} ${set.length > 1 ? 'are' : 'is'} set, so the emulator would be used instead of ${site.projectId}. Unset ${set.length > 1 ? 'them' : 'it'} and run again.`);
-  }
+  const refusal = emulatorVariablesRefusal(site.projectId, env);
+  if (refusal) throw new SeedRefused(refusal);
   return { backend: 'firebase', ...firebaseTarget(site, false, env), confirm: true };
 }
 

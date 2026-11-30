@@ -49,7 +49,8 @@ if [ "$kind" = firebase ]; then
   # No Firebase package for the browser is left in the image, and no key or credentials file is
   docker run --rm --entrypoint sh "$image" -c 'test ! -d node_modules/firebase && test -d node_modules/firebase-admin && test -z "$(find / -xdev \( -name "*service-account*.json" -o -name ".env" -o -name "application_default_credentials.json" \) 2>/dev/null)"'
   echo "ok: firebase-admin only, no credentials in the image"
-  [ "$(docker exec "$name" id -u)" != 0 ] && echo "ok: not running as root"
+  [ "$(docker exec "$name" id -u)" != 0 ] || { echo "FAIL: the site runs as root"; exit 1; }
+  echo "ok: not running as root"
   exit 0
 fi
 
@@ -70,4 +71,5 @@ start -e AUTH=
 expect 503 / ana@example.com
 start -e AUTH=tailscale -e HOST=0.0.0.0
 expect 503 /admin ana@example.com
-[ "$(docker exec "$name" id -u)" != 0 ] && echo "ok: not running as root"
+[ "$(docker exec "$name" id -u)" != 0 ] || { echo "FAIL: the site runs as root"; exit 1; }
+echo "ok: not running as root"

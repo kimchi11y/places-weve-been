@@ -212,7 +212,7 @@ The deploy script, real Google sign-in, email links and the `--remote` commands 
 
 ### Signing in and the People screen
 
-Someone who isn't signed in lands on a sign-in page with **Continue with Google** and **Email me a link**. There's no sign-up: only emails on the list get in. A sign-in lasts 14 days. (There's no Sign out button yet. Clearing the site's cookies ends it.)
+Someone who isn't signed in lands on a sign-in page with **Continue with Google** and **Email me a link**. There's no sign-up: only emails on the list get in. A sign-in lasts 14 days. **Sign out** is in the bar on the home page (and in the editor's sidebar).
 
 Editors manage the list under **/admin → People**: add an email (tick *Editor* to let them edit too), make someone an editor or a viewer, or remove them. No redeploy needed. A removed person is cut off within about a minute. The last editor can't be removed or made a viewer. `FIREBASE_FIRST_EDITOR` only puts the first editor on the list while it has no editor at all. The People screen doesn't show under `npm run dev`, where everyone is signed in as an editor.
 

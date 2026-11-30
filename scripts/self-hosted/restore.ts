@@ -35,5 +35,5 @@ if (answer.trim() !== 'replace') {
   process.exit(0);
 }
 
-const { copied, removed } = await replaceAll({ store,photos: localFolderPhotoStore(data), saved, backup });
+const { copied, removed } = await replaceAll({ store, photos: localFolderPhotoStore(data), saved, backup });
 console.log(`Restored. ${copied} photo files copied, ${removed} old ones removed.`);
