@@ -34,6 +34,29 @@ async function googleIdToken(email: string, { verified = true } = {}) {
   return idToken as string;
 }
 
+/**
+ * What the browser gets after opening an emailed link: the emulator keeps the link's one-time code
+ * (a real project would have mailed it), and signing in with it gives the same kind of ID token.
+ */
+async function emailLinkIdToken(email: string, { verifiedCode = true } = {}) {
+  const sent = await fetch(emulator('identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=fake'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ requestType: 'EMAIL_SIGNIN', email, continueUrl: 'https://atlas.example/login' }),
+  });
+  if (!sent.ok) throw new Error('the Auth emulator would not send a link');
+  const { oobCodes } = await (await fetch(emulator('emulator/v1/projects/demo-places/oobCodes'))).json();
+  const code = [...oobCodes].reverse().find((c: { email: string; requestType: string }) => c.email === email && c.requestType === 'EMAIL_SIGNIN');
+  const response = await fetch(emulator('identitytoolkit.googleapis.com/v1/accounts:signInWithEmailLink?key=fake'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, oobCode: verifiedCode ? code.oobCode : 'not-a-code' }),
+  });
+  const { idToken } = await response.json();
+  if (!idToken) throw new Error('the Auth emulator gave no token');
+  return idToken as string;
+}
+
 async function post(handler: unknown, path: string, body: object = {}) {
   const url = `https://atlas.example${path}`;
   const request = new Request(url, { method: 'POST', body: JSON.stringify(body), headers: { 'x-places-weve-been': '1' } });
@@ -94,6 +117,26 @@ describe.skipIf(!ready)('signing in with Google, on the Auth and Firestore emula
     await people().add('ana@example.com', true);
     const login = await post(logIn, '/api/login', { idToken: await googleIdToken('stranger@example.com') });
     expect(login).toMatchObject({ status: 403, cookie: null, data: { error: 'not-listed', email: 'stranger@example.com' } });
+  });
+
+  it('lets a listed email in with an emailed link: a session, with the editor if they are one', async () => {
+    await people().add('ana@example.com', true);
+    await people().add('grandma@example.com', false);
+    const ana = await post(logIn, '/api/login', { idToken: await emailLinkIdToken('ana@example.com') });
+    expect(ana.status).toBe(200);
+    expect(await visit('/admin', cookieOf(ana.cookie))).toMatchObject({ status: 200, let: true });
+    const grandma = await post(logIn, '/api/login', { idToken: await emailLinkIdToken('grandma@example.com') });
+    expect(await visit('/', cookieOf(grandma.cookie))).toMatchObject({ let: true, locals: { viewer: { email: 'grandma@example.com', editor: false } } });
+  });
+
+  it('gives an unlisted email that completes a link the not-on-the-list answer and no session', async () => {
+    await people().add('ana@example.com', true);
+    const login = await post(logIn, '/api/login', { idToken: await emailLinkIdToken('stranger@example.com') });
+    expect(login).toMatchObject({ status: 403, cookie: null, data: { error: 'not-listed', email: 'stranger@example.com' } });
+  });
+
+  it('turns away a link code that was never issued', async () => {
+    await expect(emailLinkIdToken('ana@example.com', { verifiedCode: false })).rejects.toThrow(/no token/);
   });
 
   it('turns away forged cookies and ID tokens that were never issued', async () => {
