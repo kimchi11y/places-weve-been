@@ -10,7 +10,7 @@ Found a way past the sign-in, or a photo that keeps its location? Please follow 
 2. Set up: `npm install`, `npm run seed`, `npm run dev` (no Cloudflare account needed).
    With a Firebase `backend.json`, start `npm run emulators` (needs Java) in another terminal first; `npm run dev` then uses the Auth, Firestore and Storage emulators under the `demo-places` project, whatever project backend.json names, so nothing real is touched. It fills in `FIRESTORE_EMULATOR_HOST`, `FIREBASE_STORAGE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` (127.0.0.1 ports 8080, 9199, 9099) unless you set them yourself. `npm run test:emulators` runs the Firebase store, sign-in and request-handler tests; plain `npm test` skips them when the emulators aren't running.
 3. Make the change, with a test that fails without it.
-4. Check it: `npm run check`, `npm test` and `npm run build`. If you changed how it runs in Docker, also `docker build -t places-weve-been .` and `scripts/check-docker-image.sh places-weve-been`.
+4. Check it: `npm run check`, `npm test` and `npm run build`. If you changed how it runs in Docker, also `docker build -t places-weve-been .` and `scripts/check-docker-image.sh places-weve-been` (Firebase: build with `--build-arg BACKEND_RECORD='{"backend":"firebase",…}'`, then `scripts/check-docker-image.sh <image> firebase`).
 5. Open a pull request **into `develop`**. For anything big, open an issue first so nobody's time is wasted.
 
 Commits say what kind of change they are: `fix:`, `feat:`, `perf:`, `refactor:`, `test:`, `docs:` or `ci:`, with a `!` (`feat!:`) if people have to do something when they update.
