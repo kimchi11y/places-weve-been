@@ -71,8 +71,23 @@ export function firebaseAuth({ auth, allowlist, firstEditor, web, now = Date.now
     endSession: ({ secure }) => cookieHeader('', 0, secure),
   };
 
+  // Changes made here are written through the Allowlist, and this instance forgets what it remembered
+  const forgetting = async (email: string, write: () => Promise<void>) => {
+    try {
+      await write();
+    } finally {
+      people.forget(email);
+    }
+  };
+
   return {
     login,
+    people: {
+      get: (email) => allowlist.get(email),
+      list: () => allowlist.list(),
+      add: (email, editor) => forgetting(email, () => allowlist.add(email, editor)),
+      remove: (email) => forgetting(email, () => allowlist.remove(email)),
+    },
     async viewer(request) {
       const cookie = sessionOf(request);
       if (!cookie) return null;

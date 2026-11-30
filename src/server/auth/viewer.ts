@@ -26,11 +26,16 @@ export interface LoginFlow {
   endSession(options: { secure: boolean }): string;
 }
 
+/** What the editor's People screen manages: the Allowlist, where sign-in has one. */
+export type People = Pick<import('./allowlist').Allowlist, 'get' | 'list' | 'add' | 'remove'>;
+
 export interface Auth {
   /** The signed-in person, or null when the request doesn't prove who sent it. */
   viewer(request: Request): Promise<Viewer | null>;
   /** Only when people sign in on the site itself: unsigned page requests then go to /login. */
   login?: LoginFlow;
+  /** Only when who may sign in is kept on the site (the Firebase Allowlist); elsewhere it is set up outside the site (EDITORS, Access, Tailscale). */
+  people?: People;
 }
 
 /** `npm run dev`: the site only runs on your own computer, so you're always signed in. */
