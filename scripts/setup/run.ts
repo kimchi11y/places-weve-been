@@ -86,9 +86,9 @@ try {
 
   if (plan.deployCommand) {
     if (!firebaseCliInstalled()) {
-      console.log('\nTo deploy the rules later, install the Firebase CLI (npm i -g firebase-tools) and run:');
+      console.log('\nTo deploy the rules and index later, install the Firebase CLI (npm i -g firebase-tools) and run:');
       console.log(`  ${plan.deployCommand.join(' ')}`);
-    } else if (await yes('\nDeploy the Firestore and Storage rules now? Do the console steps above first', false)) {
+    } else if (await yes('\nDeploy the Firestore rules and index and the Storage rules now? Do the console steps above first', false)) {
       const [command, ...args] = plan.deployCommand;
       spawnSync(command, args, { stdio: 'inherit', cwd: root });
     }

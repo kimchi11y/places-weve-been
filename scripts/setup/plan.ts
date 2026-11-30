@@ -106,7 +106,7 @@ const FIREBASE_CHECKLIST = [
 
 function firebaseWiring(existing: Record<string, string>): PlannedFile[] {
   const files: PlannedFile[] = [];
-  const wanted = { firestore: { rules: 'firestore.rules' }, storage: { rules: 'storage.rules' } };
+  const wanted = { firestore: { rules: 'firestore.rules', indexes: 'firestore.indexes.json' }, storage: { rules: 'storage.rules' } };
   const current = existing['firebase.json'];
   if (current === undefined) {
     files.push({ path: 'firebase.json', content: json(wanted) });
@@ -117,12 +117,19 @@ function firebaseWiring(existing: Record<string, string>): PlannedFile[] {
     } catch {
       throw new SetupError('firebase.json isn’t valid JSON, so the rules can’t be wired into it. Fix or remove it and run setup again.');
     }
-    const missing = Object.entries(wanted).filter(([key]) => !(config[key] as { rules?: string } | undefined)?.rules);
-    if (missing.length > 0) {
-      const merged = { ...config };
-      for (const [key, value] of missing) merged[key] = { ...(config[key] as object | undefined), ...value };
-      files.push({ path: 'firebase.json', content: json(merged) });
+    const merged: Record<string, unknown> = { ...config };
+    let changed = false;
+    for (const [key, values] of Object.entries(wanted)) {
+      const section = { ...(config[key] as Record<string, string> | undefined) };
+      for (const [name, value] of Object.entries(values)) {
+        if (!section[name]) {
+          section[name] = value;
+          changed = true;
+        }
+      }
+      merged[key] = section;
     }
+    if (changed) files.push({ path: 'firebase.json', content: json(merged) });
   }
   if (existing['firestore.rules'] === undefined) files.push({ path: 'firestore.rules', content: FIRESTORE_RULES });
   if (existing['storage.rules'] === undefined) files.push({ path: 'storage.rules', content: STORAGE_RULES });
@@ -191,7 +198,7 @@ export function planSetup(answers: Answers, { envExample, existing }: Context): 
           'No service account key is needed or written: the site uses the Cloud Run service account at runtime.',
         ],
         checklist: FIREBASE_CHECKLIST,
-        deployCommand: ['firebase', 'deploy', '--only', 'firestore:rules,storage', '--project', web.projectId],
+        deployCommand: ['firebase', 'deploy', '--only', 'firestore:rules,firestore:indexes,storage', '--project', web.projectId],
       };
     }
   }

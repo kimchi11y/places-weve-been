@@ -36,9 +36,9 @@ Choose **2) Firebase**. It asks for the five values in the web app's config (`ap
 | `backend.json` | `{"backend": "firebase", "firebase": {…the five values…}}`. These values are public (every visitor's browser gets them), so this file is meant to be committed. Cloud Run builds from it |
 | `.env` | `FIREBASE_FIRST_EDITOR=<email>`. Git ignores this file |
 | `firestore.rules`, `storage.rules` | Deny everything. The site's server doesn't go through rules, and nothing else should reach your data |
-| `firebase.json`, `.firebaserc` | Tell the Firebase CLI about the rules, and the project. Written only if you don't have them already (an existing `firebase.json` is added to, not replaced) |
+| `firebase.json`, `.firebaserc` | Tell the Firebase CLI about the rules, the index file and the project. Written only if you don't have them already (an existing `firebase.json` is added to, not replaced) |
 
-It never overwrites a file without asking. If the Firebase CLI is installed, it also offers to deploy the rules (the default answer is no).
+It never overwrites a file without asking. If the Firebase CLI is installed, it also offers to deploy the rules, the index and Storage (the default answer is no).
 
 This wizard has been checked in tests, but nobody has run its Firebase questions by hand in a terminal yet. If it stumbles, please [open an issue](https://github.com/razmans/places-weve-been/issues).
 
@@ -49,7 +49,7 @@ npx firebase login
 npx firebase deploy --only firestore:rules,firestore:indexes,storage --project <your project id>
 ```
 
-The wizard's own offer deploys the rules and Storage only. The trip list also needs a Firestore index (`firestore.indexes.json`: `draft` ascending, `startDate` descending), which the emulator doesn't ask for but a real project does, so deploy it too. Without it, listing the trips fails on a real project.
+The wizard's own offer runs the same command. The trip list needs the Firestore index in `firestore.indexes.json` (`draft` ascending, `startDate` descending), which the emulator doesn't ask for but a real project does. Without it, listing the trips fails on a real project.
 
 ### 4. Put the site on Cloud Run
 
