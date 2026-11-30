@@ -14,6 +14,9 @@ declare module 'cloudflare:workers' {
   };
 }
 
+/** The Firebase project and bucket from backend.json, filled in by astro.config.mjs (Firebase sites only). */
+declare const __FIREBASE_SITE__: import('./server/backend').FirebaseSiteConfig;
+
 declare namespace App {
   /** Why the middleware turned a request away */
   interface Refusal {

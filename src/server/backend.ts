@@ -35,3 +35,19 @@ export function selectBackend(record: string | undefined, target?: string): { ba
   if (target === 'node' && PLATFORM[backend] === 'cloudflare') backend = 'self-hosted';
   return { backend, platform: PLATFORM[backend] };
 }
+
+/** What the site needs to know about its Firebase project (the "firebase" key written by `npm run setup`). */
+export interface FirebaseSiteConfig {
+  projectId: string;
+  storageBucket: string;
+}
+
+/** null unless the record is for Firebase; throws if it doesn't say which project and bucket. */
+export function firebaseSiteConfig(record: string | undefined): FirebaseSiteConfig | null {
+  if (record === undefined || selectBackend(record).backend !== 'firebase') return null;
+  const web = (JSON.parse(record) as { firebase?: Partial<FirebaseSiteConfig> }).firebase;
+  if (!web?.projectId || !web.storageBucket) {
+    throw new Error('backend.json needs "firebase": {"projectId": …, "storageBucket": …} for a Firebase site. Run `npm run setup` again.');
+  }
+  return { projectId: web.projectId, storageBucket: web.storageBucket };
+}
