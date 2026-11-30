@@ -63,7 +63,7 @@ Optional: `REGION` (default `europe-west1`) and `SERVICE` (default `places-weve-
 1. Turns on Cloud Run, Cloud Build and Artifact Registry.
 2. Creates a service account for the site (`<service>-run@<project>.iam.gserviceaccount.com`) if it doesn't exist.
 3. Gives that account only: `roles/datastore.user` (Firestore, on the project), `roles/firebaseauth.admin` (on the project; making a session cookie needs it) and `roles/storage.objectAdmin` (on the photo bucket only).
-4. Runs `gcloud run deploy --source .`, which builds the `Dockerfile` in the cloud, with `--allow-unauthenticated`, `HOST=0.0.0.0` and `FIREBASE_FIRST_EDITOR`.
+4. Runs `gcloud run deploy --source .`, which builds the `Dockerfile` in the cloud, with `--allow-unauthenticated`, and sets `HOST=0.0.0.0` and `FIREBASE_FIRST_EDITOR` with `--update-env-vars`, so any other environment variables you have added to the service are kept on a re-deploy.
 
 Some things that follow from that:
 

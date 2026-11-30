@@ -23,6 +23,7 @@ gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAc
 
 # The site checks who's signed in itself, so Cloud Run must let everyone reach it.
 # HOST=0.0.0.0 so Cloud Run can reach the container from outside.
+# --update-env-vars adds to or changes these two and keeps any other variables the service has.
 gcloud run deploy "$SERVICE" --source . --project "$PROJECT" --region "$REGION" \
   --service-account "$ACCOUNT" --allow-unauthenticated \
-  --set-env-vars "HOST=0.0.0.0,FIREBASE_FIRST_EDITOR=$FIRST_EDITOR"
+  --update-env-vars "HOST=0.0.0.0,FIREBASE_FIRST_EDITOR=$FIRST_EDITOR"
