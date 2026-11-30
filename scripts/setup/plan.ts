@@ -101,7 +101,7 @@ const FIREBASE_CHECKLIST = [
   '3. Build → Firestore Database → Create database. Pick a region near you and start in production mode.',
   '4. Build → Storage → Get started, in the same region.',
   '5. Build → Authentication → Sign-in method: enable Google, and enable Email/Password with "Email link (passwordless sign-in)" switched on.',
-  '6. Authentication → Settings → Authorized domains: add the site’s address once you know it (localhost is already there).',
+  '6. Authentication → Settings → Authorized domains: add the site’s address once you know it. To try the real sign-in from your own computer, add localhost too.',
 ];
 
 function firebaseWiring(existing: Record<string, string>): PlannedFile[] {
