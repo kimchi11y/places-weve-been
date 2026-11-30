@@ -1,0 +1,29 @@
+---
+// Where people sign in on a site that does it itself (Firebase). Anyone can see this page; the
+// middleware lets it through. Elsewhere there is nothing to sign in to, so it goes to the globe.
+import LoginForm from '../components/LoginForm';
+import Layout from '../layouts/Layout.astro';
+import Sticker from '../components/journal/Sticker.astro';
+import { nextPage } from '../server/auth/login-request';
+import { auth } from '../server/runtime';
+import '../styles/error.css';
+
+const login = auth()?.login;
+const next = nextPage(Astro.url.searchParams.get('next'));
+if (!login || Astro.locals.viewer) return Astro.redirect(next);
+Astro.response.headers.set('cache-control', 'no-store');
+---
+
+<Layout title="Sign in" description="Places we’ve been">
+  <main class="lost">
+    <section class="card">
+      <span class="tape" aria-hidden="true"></span>
+      <span class="stamp-wrap" aria-hidden="true"><span class="stamp"><span class="stamp-face"><Sticker name="heart" /><b>Hi</b></span></span></span>
+      <h1>Come on <em class="i">in</em></h1>
+      <div class="why">
+        <p>These trips are only for family and friends. Sign in with the Google account you were invited with.</p>
+      </div>
+      <LoginForm client:load web={login.web} next={next} />
+    </section>
+  </main>
+</Layout>

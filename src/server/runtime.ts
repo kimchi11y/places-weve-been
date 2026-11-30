@@ -1,6 +1,6 @@
 /** The stores and sign-in this deployment uses; `#platform` is where it runs (platform/). */
 import { auth as platformAuth, settings } from '#platform';
-import { devAuth, editorList, type Auth } from './auth/viewer';
+import { devAuth, editorList, viewerMayEdit, type Auth } from './auth/viewer';
 
 export { photoStore, tripStore } from '#platform';
 
@@ -13,5 +13,5 @@ export function auth(): Auth | null {
   return chosen;
 }
 
-/** Who may use the editor: the EDITORS setting, a comma-separated list of emails. Anyone in `npm run dev`. */
-export const canEdit = import.meta.env.DEV ? () => true : editorList(settings.EDITORS ?? '');
+/** Who may use the editor: the Allowlist entry's editor flag on Firebase, otherwise the EDITORS setting (comma-separated emails). Anyone in `npm run dev`. */
+export const canEdit = import.meta.env.DEV ? () => true : viewerMayEdit(editorList(settings.EDITORS ?? ''));

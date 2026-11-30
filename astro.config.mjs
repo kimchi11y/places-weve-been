@@ -5,7 +5,7 @@ import { defineConfig, passthroughImageService } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 import node from '@astrojs/node';
 import react from '@astrojs/react';
-import { firebaseSiteConfig, selectBackend } from './src/server/backend.ts';
+import { firebaseSiteConfig, firebaseWebConfig, selectBackend } from './src/server/backend.ts';
 
 // backend.json says which backend the site uses; without it the site is Cloudflare's.
 // `npm run build:node` still makes the site for your own server (self-hosted) when nothing else is recorded.
@@ -33,6 +33,10 @@ export default defineConfig({
   vite: {
     resolve: { alias: { '#platform': fileURLToPath(new URL(`./src/server/platform/${backendModule}.ts`, import.meta.url)) } },
     // The Firebase project and bucket, for platform/firebase.ts (null for other backends)
-    define: { __FIREBASE_SITE__: JSON.stringify(firebaseSiteConfig(record)) },
+    define: {
+      __FIREBASE_SITE__: JSON.stringify(firebaseSiteConfig(record)),
+      // and the public web config its login page signs in with
+      __FIREBASE_WEB__: JSON.stringify(firebaseWebConfig(record)),
+    },
   },
 });
